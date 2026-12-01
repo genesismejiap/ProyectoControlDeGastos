@@ -54,8 +54,8 @@ app.use(express.json());
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Servir los archivos de la carpeta frontend
-app.use(express.static(path.join(__dirname, "../../frontend")));
+// Servir la compilación de producción del frontend
+app.use(express.static(path.join(__dirname, "../../frontend/dist")));
 
 // la carpeta uploads no se publica como estática: los archivos se descargan
 // por /api/archivos, que verifica que pertenezcan al usuario del token
@@ -117,6 +117,16 @@ app.use("/api/archivos", archivoRutas);
 
 // rutas de reportes y estadísticas (totales de gastos, presupuestos y saldos)
 app.use("/api/reportes", reportesRutas);
+
+// Permitir navegación interna de React Router al recargar rutas del frontend
+app.use((req, res, next) => {
+    if (req.method === "GET" && !req.path.startsWith("/api")) {
+        res.sendFile(path.join(__dirname, "../../frontend/dist/index.html"));
+        return;
+    }
+
+    next();
+});
 
 /**
  * Conecta con la base de datos, sincroniza las tablas necesarias

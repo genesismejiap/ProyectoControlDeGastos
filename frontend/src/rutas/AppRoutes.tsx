@@ -17,6 +17,8 @@ import RecuperarContrasena from '../paginas/autenticacion/RecuperarContrasena';
 import VerificarCodigo from '../paginas/autenticacion/VerificarCodigo';
 import { RestablecerContrasena } from '../paginas/autenticacion/ReestablecerContrasena';
 import AdministrarUsuarios from '../paginas/usuarios/AdministrarUsuarios';
+import AdministrarProyectos from '../paginas/proyectos/AdministrarProyectos';
+import AdministrarCategorias from '../paginas/categorias/AdministrarCategorias';
 
 
 const AppRoutes: React.FC = () => {
@@ -73,17 +75,9 @@ const AppRoutes: React.FC = () => {
               </h2>
             } />
 
-            <Route path="proyectos" element={
-              <h2 className="text-3xl font-bold">
-                Gestión de proyectos
-              </h2>
-            } />
+            <Route path="proyectos" element={<AdministrarProyectos />} />
 
-            <Route path="categorias" element={
-              <h2 className="text-3xl font-bold">
-                Gestión de categorías
-              </h2>
-            } />
+            <Route path="categorias" element={<AdministrarCategorias />} />
 
             <Route path="gastos" element={
               <h2 className="text-3xl font-bold">
