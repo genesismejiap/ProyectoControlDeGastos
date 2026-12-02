@@ -60,13 +60,16 @@ const router = Router();
 
 
 // Las siguientes rutas son exclusivas de administradores.
-router.use(verificarToken, soloAdministrador);
+// Rutas públicas del catálogo de proyectos
+router.get("/publicos", consultarProyectosPublicos);
 
 router.get(
     "/publicos/:id/imagen",
     consultarImagenProyectoPublico
 );
 
+// Las siguientes rutas son exclusivas de administradores.
+router.use(verificarToken, soloAdministrador);
 // Validaciones compartidas para registrar y actualizar un proyecto
 const validacionesProyecto = [
         body("imagen_id")

@@ -159,13 +159,32 @@ export const Proyecto: React.FC = () => {
                             >
 
                                 {/* Espacio provisional para la imagen */}
-                                <div className="flex h-60 flex-col items-center justify-center gap-3 bg-navy-soft text-seafoam">
+                                {/* Imagen del proyecto */}
+                                <div className="relative h-60 overflow-hidden bg-navy-soft">
 
-                                    <Building2 size={48} />
+                                    {/* Imagen provisional */}
+                                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-seafoam">
 
-                                    <span className="text-sm">
-                                        Imagen del proyecto
-                                    </span>
+                                        <Building2 size={48} />
+
+                                        <span className="text-sm">
+                                            Imagen del proyecto
+                                        </span>
+
+                                    </div>
+
+                                    {/* Imagen registrada en la base de datos */}
+                                    {proyecto.imagen_id && (
+                                        <img
+                                            src={`${import.meta.env.VITE_API_URL}/proyectos/publicos/${proyecto.id}/imagen`}
+                                            alt={proyecto.nombre}
+                                            className="relative h-full w-full object-cover"
+                                            loading="lazy"
+                                            onError={(e) => {
+                                                e.currentTarget.style.display = 'none';
+                                            }}
+                                        />
+                                    )}
 
                                 </div>
 
