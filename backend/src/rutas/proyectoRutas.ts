@@ -9,6 +9,7 @@ import { body, param, query } from "express-validator";
 import {
     consultarProyectos,
     consultarProyectosPublicos,
+    consultarImagenProyectoPublico,
     buscarProyecto,
     crearProyecto,
     actualizarProyecto,
@@ -56,10 +57,15 @@ const router = Router();
  *       500:
  *         $ref: '#/components/responses/ErrorServidor'
  */
-router.get("/publicos", consultarProyectosPublicos);
+
 
 // Las siguientes rutas son exclusivas de administradores.
 router.use(verificarToken, soloAdministrador);
+
+router.get(
+    "/publicos/:id/imagen",
+    consultarImagenProyectoPublico
+);
 
 // Validaciones compartidas para registrar y actualizar un proyecto
 const validacionesProyecto = [
