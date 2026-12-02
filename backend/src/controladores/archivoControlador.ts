@@ -13,6 +13,7 @@ import fs from "fs";
 import { Archivo } from "../modelos/archivoModelo.js";
 import { rutaArchivo, TipoArchivo } from "../configuraciones/multerConfig.js";
 import { UsuarioToken } from "../seguridad/verificarToken.js";
+import { Proyecto } from "../modelos/proyectoModelo.js";
 
 /**
  * convierte un registro de la tabla `archivos` en la respuesta pública de la api.
@@ -262,8 +263,27 @@ export const eliminarArchivo = async (
             return;
         }
 
-        // borrar primero el archivo físico y luego su registro
-        await borrarDelDisco(rutaArchivo(archivo.tipo, archivo.nombre));
+        // Verificar si la imagen está asociada a un proyecto
+        if (archivo.tipo === "imagen") {
+            const proyectoAsociado = await Proyecto.findOne({
+                where: {
+                    imagen_id: archivo.id
+                }
+            });
+
+            if (proyectoAsociado) {
+                res.status(409).json({
+                    mensaje: "No puedes eliminar esta imagen porque está asociada a un proyecto"
+                });
+                return;
+            }
+        }
+
+        // Eliminar el archivo del disco y de MySQL
+        await borrarDelDisco(
+            rutaArchivo(archivo.tipo, archivo.nombre)
+        );
+
         await archivo.destroy();
 
         res.status(200).json({

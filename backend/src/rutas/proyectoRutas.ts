@@ -7,18 +7,76 @@
 import { Router } from "express";
 import { body, param, query } from "express-validator";
 import {
-	consultarProyectos,
-	buscarProyecto,
-	crearProyecto,
-	actualizarProyecto,
-	eliminarProyecto
+    consultarProyectos,
+    consultarProyectosPublicos,
+    buscarProyecto,
+    crearProyecto,
+    actualizarProyecto,
+    eliminarProyecto
 } from "../controladores/proyectosModelos.js";
+
 import { verificarToken } from "../seguridad/verificarToken.js";
+import { soloAdministrador } from "../seguridad/verificarRol.js";
 
 const router = Router();
+/**
+ * @swagger
+ * /api/proyectos/publicos:
+ *   get:
+ *     summary: Consultar proyectos publicados
+ *     description: Devuelve los proyectos autorizados para el catálogo público, sin información financiera.
+ *     tags: [Proyectos]
+ *     security: []
+ *     responses:
+ *       200:
+ *         description: Lista de proyectos publicados
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 proyectos:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       id:
+ *                         type: integer
+ *                       nombre:
+ *                         type: string
+ *                       descripcion:
+ *                         type: string
+ *                         nullable: true
+ *                       ubicacion:
+ *                         type: string
+ *                         nullable: true
+ *                       imagen_id:
+ *                         type: integer
+ *                         nullable: true
+ *       500:
+ *         $ref: '#/components/responses/ErrorServidor'
+ */
+router.get("/publicos", consultarProyectosPublicos);
+
+// Las siguientes rutas son exclusivas de administradores.
+router.use(verificarToken, soloAdministrador);
 
 // Validaciones compartidas para registrar y actualizar un proyecto
 const validacionesProyecto = [
+        body("imagen_id")
+        .optional({ nullable: true })
+        .isInt({ min: 1 })
+        .withMessage("El ID de la imagen debe ser un entero positivo")
+        .toInt(),
+
+    body("publicado")
+        .optional()
+        .custom((valor) => {
+            if (typeof valor !== "boolean") {
+                throw new Error("El campo publicado debe ser verdadero o falso");
+            }
+            return true;
+        }),
     body("nombre")
         .isString()
         .withMessage("El nombre del proyecto debe ser un texto")
@@ -170,7 +228,7 @@ router.get(
  *       500:
  *         $ref: '#/components/responses/ErrorServidor'
  */
-router.post("/", verificarToken, validacionesProyecto, crearProyecto);
+router.post("/", validacionesProyecto, crearProyecto);
 
 
 /**
@@ -232,7 +290,6 @@ router.post("/", verificarToken, validacionesProyecto, crearProyecto);
  */
 router.put(
     "/:id",
-    verificarToken,
     [
         param("id")
             .isInt({ min: 1 })
@@ -244,7 +301,6 @@ router.put(
 
 router.delete(
     "/:id",
-    verificarToken,
     [
         param("id")
             .isInt({ min: 1 })

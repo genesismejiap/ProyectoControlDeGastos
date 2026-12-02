@@ -13,6 +13,8 @@ import {
     formatearArchivo,
     registrarArchivoSubido
 } from "./archivoControlador.js";
+import { Proyecto } from "../modelos/proyectoModelo.js";
+
 
 /**
  * registra la imagen que multer ya validó y guardó en `uploads/imagenes`,
@@ -136,7 +138,24 @@ export const reemplazarImagen = async (
             });
             return;
         }
+        // Verificar si la imagen está asociada a un proyecto
+const proyectoAsociado = await Proyecto.findOne({
+    where: {
+        imagen_id: id
+    }
+});
 
+if (proyectoAsociado) {
+    if (fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+    }
+
+    res.status(409).json({
+        mensaje: "La imagen está asociada a un proyecto. Debes desvincularla antes de reemplazarla."
+    });
+
+    return;
+}
         const rutaImagenAnterior = rutaArchivo("imagen", imagen.nombre);
 
         imagen.nombre = req.file.filename;
@@ -196,7 +215,20 @@ export const eliminarImagen = async (
             });
             return;
         }
+        // Verificar si la imagen está asociada a un proyecto
+const proyectoAsociado = await Proyecto.findOne({
+    where: {
+        imagen_id: id
+    }
+});
 
+if (proyectoAsociado) {
+    res.status(409).json({
+        mensaje: "La imagen está asociada a un proyecto. Debes desvincularla antes de eliminarla."
+    });
+
+    return;
+}
         const rutaImagen = rutaArchivo("imagen", imagen.nombre);
 
         if (fs.existsSync(rutaImagen)) {

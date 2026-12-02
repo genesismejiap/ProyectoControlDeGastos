@@ -6,7 +6,7 @@ import {
   Navigate
 } from 'react-router-dom';
 
-import Servicios from '../paginas/Servicios';
+import Servicios from '../paginas/publicas/Servicios';
 import LayoutPublico from '../layouts/LayoutPublico';
 import { Archivos, SubirArchivo } from '../paginas/Archivos';
 import LayoutAdmin from '../layouts/LayoutAdmin';
@@ -19,7 +19,10 @@ import { RestablecerContrasena } from '../paginas/autenticacion/ReestablecerCont
 import AdministrarUsuarios from '../paginas/usuarios/AdministrarUsuarios';
 import AdministrarProyectos from '../paginas/proyectos/AdministrarProyectos';
 import AdministrarCategorias from '../paginas/categorias/AdministrarCategorias';
-
+import Inicio from '../paginas/publicas/Inicio';
+import Nosotros from '../paginas/publicas/Nosotros';
+import Contacto from '../paginas/publicas/Contacto';
+import Proyecto from '../paginas/publicas/Proyecto';
 
 const AppRoutes: React.FC = () => {
   return (
@@ -29,32 +32,15 @@ const AppRoutes: React.FC = () => {
         {/* Rutas públicas */}
         <Route element={<LayoutPublico />}>
 
-          <Route path="/" element={
-            <div className="bg-navy min-h-screen flex
-              items-center justify-center text-cream text-4xl">
-              Taruma Arquitectos
-            </div>
-          } />
+          <Route path="/" element={<Inicio />} />
 
           <Route path="/servicios" element={<Servicios />} />
 
-          <Route path="/proyectos" element={
-            <div className="pt-40 pb-20 text-center text-3xl">
-              Nuestros proyectos
-            </div>
-          } />
+          <Route path="/proyectos" element={<Proyecto />} />
 
-          <Route path="/nosotros" element={
-            <div className="pt-40 pb-20 text-center text-3xl">
-              Sobre nosotros
-            </div>
-          } />
+         <Route path="/nosotros" element={<Nosotros />} />
 
-          <Route path="/contacto" element={
-            <div className="pt-40 pb-20 text-center text-3xl">
-              Contacto
-            </div>
-          } />
+          <Route path="/contacto" element={<Contacto />} />
 
     <Route path="/login" element={<Login />} />
 <Route path="/registro" element={<Registro />} />

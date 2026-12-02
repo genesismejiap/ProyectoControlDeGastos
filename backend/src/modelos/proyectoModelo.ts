@@ -1,16 +1,10 @@
-
 import { DataTypes } from "sequelize";
 import { db } from "../configuraciones/db.js";
 
 /**
- * Modelo de la tabla `proyectos`.
- *
- * - id: clave primaria autoincremental
- * - nombre: nombre del proyecto (máx. 150 caracteres, obligatorio)
- * - descripcion: texto opcional
- * - ubicacion: ubicación opcional (máx. 150 caracteres)
- * - presupuesto: monto total estimado, DECIMAL(12,2) mayor o igual a 0
- * - fecha_inicio / fecha_fin: fechas opcionales (YYYY-MM-DD)
+ * Modelo de la tabla proyectos.
+ * Incluye la información administrativa y los campos
+ * necesarios para el catálogo público.
  */
 export const Proyecto = db.define("Proyecto", {
     id: {
@@ -53,6 +47,23 @@ export const Proyecto = db.define("Proyecto", {
     fecha_fin: {
         type: DataTypes.DATEONLY,
         allowNull: true
+    },
+
+    imagen_id: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+        references: {
+            model: "archivos",
+            key: "id"
+        },
+        onDelete: "SET NULL",
+        onUpdate: "CASCADE"
+    },
+
+    publicado: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false
     }
 
 }, {

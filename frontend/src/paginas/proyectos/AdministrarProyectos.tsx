@@ -13,6 +13,13 @@ interface Proyecto {
   presupuesto: number | string;
   fecha_inicio: string | null;
   fecha_fin: string | null;
+  imagen_id: number | null;
+  publicado: boolean;
+}
+
+interface ImagenProyecto {
+  id: number;
+  nombre_original: string;
 }
 
 interface FormularioProyecto {
@@ -22,6 +29,8 @@ interface FormularioProyecto {
   presupuesto: string;
   fecha_inicio: string;
   fecha_fin: string;
+  imagen_id: string;
+  publicado: boolean;
 }
 
 const formularioVacio: FormularioProyecto = {
@@ -30,7 +39,9 @@ const formularioVacio: FormularioProyecto = {
   ubicacion: '',
   presupuesto: '0',
   fecha_inicio: '',
-  fecha_fin: ''
+  fecha_fin: '',
+  imagen_id: '',
+  publicado: false
 };
 
 // Función para obtener un mensaje de error a partir de un mensaje
@@ -57,6 +68,29 @@ const AdministrarProyectos: React.FC = () => {
   const [formulario, setFormulario] = useState<FormularioProyecto>(formularioVacio);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
+  const [imagenes, setImagenes] = useState<ImagenProyecto[]>([]);
+  const [cargandoImagenes, setCargandoImagenes] = useState(false);
+  const [errorImagenes, setErrorImagenes] = useState('');
+
+  useEffect(() => {
+    if (!formularioAbierto) return;
+    let activo = true;
+    setImagenes([]);
+    setCargandoImagenes(true);
+    setErrorImagenes('');
+    const consultarImagenes = async () => {
+      try {
+        const respuesta = await api.get('/imagenes');
+        if (activo) setImagenes(respuesta.data.imagenes);
+      } catch (error) {
+        if (activo) setErrorImagenes(obtenerError(error, 'No se pudieron consultar las imágenes'));
+      } finally {
+        if (activo) setCargandoImagenes(false);
+      }
+    };
+    void consultarImagenes();
+    return () => { activo = false; };
+  }, [formularioAbierto]);
 
   useEffect(() => {
     let activo = true;
@@ -105,7 +139,9 @@ const AdministrarProyectos: React.FC = () => {
       ubicacion: proyecto.ubicacion ?? '',
       presupuesto: String(proyecto.presupuesto),
       fecha_inicio: proyecto.fecha_inicio ?? '',
-      fecha_fin: proyecto.fecha_fin ?? ''
+      fecha_fin: proyecto.fecha_fin ?? '',
+      imagen_id: proyecto.imagen_id == null ? '' : String(proyecto.imagen_id),
+      publicado: Boolean(proyecto.publicado)
     } : formularioVacio);
     setError('');
     setMensaje('');
@@ -122,7 +158,9 @@ const AdministrarProyectos: React.FC = () => {
       ubicacion: formulario.ubicacion.trim() || null,
       presupuesto: Number(formulario.presupuesto),
       fecha_inicio: formulario.fecha_inicio || null,
-      fecha_fin: formulario.fecha_fin || null
+      fecha_fin: formulario.fecha_fin || null,
+      imagen_id: formulario.imagen_id ? Number(formulario.imagen_id) : null,
+      publicado: formulario.publicado
     };
 
     try {
@@ -252,6 +290,7 @@ const AdministrarProyectos: React.FC = () => {
                   <th className="px-5 py-4">Ubicación</th>
                   <th className="px-5 py-4">Presupuesto</th>
                   <th className="px-5 py-4">Fechas</th>
+                  <th className="px-5 py-4">Estado</th>
                   <th className="px-5 py-4 text-center">Acciones</th>
                 </tr>
               </thead>
@@ -268,6 +307,11 @@ const AdministrarProyectos: React.FC = () => {
                     </td>
                     <td className="px-5 py-4 text-sm text-text-muted">
                       {proyecto.fecha_inicio || '—'}{proyecto.fecha_fin ? ` – ${proyecto.fecha_fin}` : ''}
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className={proyecto.publicado ? "rounded-full bg-green-50 px-3 py-1 text-sm text-green-700" : "rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-600"}>
+                        {proyecto.publicado ? "Publicado" : "Privado"}
+                      </span>
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex justify-center gap-3">
@@ -327,6 +371,27 @@ const AdministrarProyectos: React.FC = () => {
               <div>
                 <label htmlFor="proyecto-fin" className="mb-2 block font-medium text-navy">Fecha de finalización</label>
                 <input id="proyecto-fin" type="date" min={formulario.fecha_inicio || undefined} value={formulario.fecha_fin} onChange={(e) => setFormulario({ ...formulario, fecha_fin: e.target.value })} className="w-full rounded-lg border border-gray-300 p-3 outline-none focus:border-teal" />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="proyecto-imagen" className="mb-2 block font-medium text-navy">Imagen del proyecto</label>
+                <select id="proyecto-imagen" value={formulario.imagen_id} disabled={guardando || cargandoImagenes || !!errorImagenes} onChange={(e) => setFormulario({ ...formulario, imagen_id: e.target.value })} className="w-full rounded-lg border border-gray-300 p-3 outline-none focus:border-teal">
+                  <option value="">Sin imagen</option>
+                  {formulario.imagen_id && !imagenes.some((imagen) => String(imagen.id) === formulario.imagen_id) && (
+                    <option value={formulario.imagen_id}>Imagen asociada actualmente (ID {formulario.imagen_id})</option>
+                  )}
+                  {imagenes.map((imagen) => (
+                    <option key={imagen.id} value={String(imagen.id)}>{imagen.nombre_original}</option>
+                  ))}
+                </select>
+                <p className="mt-1 text-sm text-text-muted">{cargandoImagenes ? 'Cargando imágenes...' : 'Selecciona una imagen autorizada para el catálogo. Puedes subir imágenes desde el módulo de archivos.'}</p>
+                {errorImagenes && <p role="alert" className="mt-1 text-sm text-red-700">{errorImagenes}</p>}
+              </div>
+              <div className="sm:col-span-2 rounded-lg border border-gray-200 p-4">
+                <label className="flex items-center gap-3 font-medium text-navy">
+                  <input type="checkbox" checked={formulario.publicado} disabled={guardando} onChange={(e) => setFormulario({ ...formulario, publicado: e.target.checked })} className="h-4 w-4 accent-teal" />
+                  Publicar en el catálogo público
+                </label>
+                <p className="mt-2 text-sm text-text-muted">Al publicar, el nombre, descripción, ubicación e imagen autorizada podrán ser visibles para los visitantes. Revisa que no contengan información privada.</p>
               </div>
               <div className="flex justify-end gap-3 pt-3 sm:col-span-2">
                 <button type="button" disabled={guardando} onClick={() => { setFormularioAbierto(false); setProyectoEditar(null); setFormulario(formularioVacio); setError(''); }} className="rounded-lg border border-gray-300 px-4 py-3 text-navy disabled:opacity-50">Cancelar</button>
