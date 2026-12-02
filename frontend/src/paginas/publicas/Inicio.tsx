@@ -28,7 +28,7 @@ export const Inicio: React.FC = () => {
               Taruma Arquitectos
             </p>
 
-            <h1 className="text-4xl md:text-6xl font-bold text-white leading-tight mb-6">
+            <h1 className="text-3xl sm:text-4xl md:text-6xl font-bold text-white leading-tight mb-6">
               Diseñamos espacios,
               construimos ideas
             </h1>
@@ -39,7 +39,7 @@ export const Inicio: React.FC = () => {
               de nuestros clientes.
             </p>
 
-            <div className="flex flex-wrap gap-4">
+            <div className="flex flex-col sm:flex-row gap-4">
 
               <Link
                 to="/proyectos"
@@ -69,7 +69,7 @@ export const Inicio: React.FC = () => {
           <img
             src="/img/proyecto-2.jpg"
             alt="Proyecto arquitectónico"
-            className="w-full h-80 object-cover rounded-xl shadow-lg"
+            className="w-full h-56 sm:h-72 md:h-80 object-cover rounded-xl shadow-lg"
           />
 
           <div>
@@ -116,7 +116,7 @@ export const Inicio: React.FC = () => {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
 
             <div className="bg-cream rounded-xl p-8 shadow-sm">
               <PencilRuler
