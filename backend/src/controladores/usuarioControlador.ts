@@ -36,6 +36,7 @@ export const formatearUsuario = (usuario: InstanceType<typeof Usuario>) => ({
 /**
  * Registra un usuario nuevo guardando la contraseña cifrada con bcrypt
  * y envía, en segundo plano, un correo de bienvenida.
+ * Si todavía no existe ningún usuario, el nuevo queda como administrador.
  *
  * Body: { nombre, correo, contrasena }
  * Respuestas: 201 { mensaje, usuario } · 400 campos faltantes · 409 correo duplicado · 500 error
@@ -70,11 +71,16 @@ export const registrarUsuario = async (
         // Proteger la contraseña
         const contrasenaProtegida = await bcrypt.hash(contrasena, 10);
 
+        // El primer usuario registrado en el sistema es administrador;
+        // todos los demás empiezan con el rol "usuario" por defecto
+        const hayUsuarios = (await Usuario.count()) > 0;
+
         // Registrar el usuario en MySQL
         const nuevoUsuario = await Usuario.create({
             nombre,
             correo,
-            contrasena: contrasenaProtegida
+            contrasena: contrasenaProtegida,
+            rol: hayUsuarios ? "usuario" : "administrador"
         });
 
         // Enviar correo de bienvenida al usuario recién registrado

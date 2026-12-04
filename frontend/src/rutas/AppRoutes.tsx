@@ -23,6 +23,7 @@ import Inicio from '../paginas/publicas/Inicio';
 import Nosotros from '../paginas/publicas/Nosotros';
 import Contacto from '../paginas/publicas/Contacto';
 import Proyecto from '../paginas/publicas/Proyecto';
+import PanelPrincipal from '../paginas/dashboard/PanelPrincipal';
 
 const AppRoutes: React.FC = () => {
   return (
@@ -55,11 +56,7 @@ const AppRoutes: React.FC = () => {
 
           <Route path="/admin" element={<LayoutAdmin />}>
 
-            <Route index element={
-              <h2 className="text-3xl font-bold">
-                Panel principal
-              </h2>
-            } />
+            <Route index element={<PanelPrincipal />} />
 
             <Route path="proyectos" element={<AdministrarProyectos />} />
 

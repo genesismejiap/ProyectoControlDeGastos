@@ -39,6 +39,9 @@ import imagenRutas from "./rutas/imagenRutas.js";
 import documentoRutas from "./rutas/documentoRutas.js";
 import archivoRutas from "./rutas/archivoRutas.js";
 import { Archivo } from "./modelos/archivoModelo.js";
+import { Proyecto } from "./modelos/proyectoModelo.js";
+import Categoria from "./modelos/categoriaModelo.js";
+import Gasto from "./modelos/gastoModelo.js"; 
 
 import reportesRutas from "./rutas/reportesRutas.js";
 
@@ -138,15 +141,6 @@ async function iniciarServidor() {
 
         console.log("Conexión con MySQL mediante Sequelize exitosa");
 
-        // Verificar o crear la tabla presupuestos
-        await Presupuesto.sync();
-
-        // Crear la tabla detalle_presupuesto si no existe
-        await DetallePresupuesto.sync();
-
-        // Crear la tabla usuarios si no existe
-        await Usuario.sync();
-
         // Crear la tabla usuarios si no existe
         await Usuario.sync();
 
@@ -166,6 +160,12 @@ async function iniciarServidor() {
 
         // crear la tabla archivos si no existe (después de usuarios por la fk)
         await Archivo.sync();
+        await Proyecto.sync();
+        await Categoria.sync();
+        await Presupuesto.sync();
+        await DetallePresupuesto.sync();
+        await Gasto.sync();
+        await RecuperacionContrasena.sync();
 
         console.log("Tablas de presupuestos sincronizadas correctamente");
 
