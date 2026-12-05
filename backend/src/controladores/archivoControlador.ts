@@ -8,10 +8,14 @@
  */
 
 import { Request, Response } from "express";
-import fs from "fs";
-
 import { Archivo } from "../modelos/archivoModelo.js";
-import { rutaArchivo, TipoArchivo } from "../configuraciones/multerConfig.js";
+import { Proyecto } from "../modelos/proyectoModelo.js";
+import {
+    guardarArchivo,
+    leerArchivo,
+    borrarArchivo,
+    TipoArchivo
+} from "../configuraciones/almacenamiento.js";
 import { UsuarioToken } from "../seguridad/verificarToken.js";
 
 /**
@@ -22,7 +26,10 @@ export const formatearArchivo = (archivo: Archivo) => ({
     id: archivo.id,
     tipo: archivo.tipo,
     proyecto_id: archivo.proyecto_id,
-    nombre: archivo.nombre,
+    // `archivo.nombre` guarda la clave interna, que con Vercel Blob es una URL
+    // pública. Se publica solo el último tramo para no entregar una dirección
+    // que permita saltarse la verificación de propiedad de la descarga.
+    nombre: archivo.nombre.split("/").pop(),
     nombre_original: archivo.nombre_original,
     mimetype: archivo.mimetype,
     tamano_bytes: archivo.tamano_bytes,
@@ -30,18 +37,8 @@ export const formatearArchivo = (archivo: Archivo) => ({
     url_descarga: `/api/archivos/${archivo.id}/descargar`
 });
 
-/**
- * elimina un archivo del disco sin fallar si ya no existe.
- */
-export const borrarDelDisco = async (ruta: string): Promise<void> => {
-    try {
-        await fs.promises.unlink(ruta);
-    } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-            throw error;
-        }
-    }
-};
+// el borrado físico vive en configuraciones/almacenamiento.ts (borrarArchivo),
+// que sabe si el archivo está en Vercel Blob o en el disco local
 
 /**
  * registra en mysql el archivo que multer acaba de guardar,
@@ -71,13 +68,31 @@ export const registrarArchivoSubido = async (
 
     const usuario = res.locals.usuario as UsuarioToken;
 
+    // "la imagen" / "el documento"
+    const nombreTipo = tipo === "imagen" ? "la imagen" : "el documento";
+
+    // multer dejó el archivo en memoria: guardarlo en Blob o en disco
+    let clave: string;
+
+    try {
+        clave = await guardarArchivo(tipo, req.file);
+
+    } catch (error) {
+        console.error(`Error al guardar ${nombreTipo}:`, error);
+
+        res.status(500).json({
+            mensaje: `Error interno al guardar ${nombreTipo}`
+        });
+        return;
+    }
+
     try {
         // guardar el registro con el dueño del archivo
         const archivo = await Archivo.create({
             usuario_id: usuario.id,
             proyecto_id: proyectoId,
             tipo,
-            nombre: req.file.filename,
+            nombre: clave,
             nombre_original: req.file.originalname,
             mimetype: req.file.mimetype,
             tamano_bytes: req.file.size
@@ -89,13 +104,13 @@ export const registrarArchivoSubido = async (
         });
 
     } catch (error) {
-        console.error(`Error al registrar el ${tipo}:`, error);
+        console.error(`Error al registrar ${nombreTipo}:`, error);
 
-        // si no se pudo registrar, no dejar el archivo huérfano en el disco
-        await borrarDelDisco(req.file.path).catch(() => undefined);
+        // si no se pudo registrar, no dejar el archivo huérfano
+        await borrarArchivo(tipo, clave).catch(() => undefined);
 
         res.status(500).json({
-            mensaje: `Error interno al guardar el ${tipo}`
+            mensaje: `Error interno al guardar ${nombreTipo}`
         });
     }
 };
@@ -221,27 +236,28 @@ export const descargarArchivo = async (
             return;
         }
 
-        const ruta = rutaArchivo(archivo.tipo, archivo.nombre);
+        // los bytes se reenvían desde acá a propósito: así la URL real del
+        // archivo (en Blob es pública) nunca sale de la API y se mantiene la
+        // regla de que solo el dueño puede descargarlo
+        const contenido = await leerArchivo(archivo.tipo, archivo.nombre);
 
         // el registro existe pero el archivo físico pudo borrarse manualmente
-        if (!fs.existsSync(ruta)) {
+        if (!contenido) {
             res.status(404).json({
                 mensaje: "El archivo ya no se encuentra en el servidor"
             });
             return;
         }
 
-        res.download(ruta, archivo.nombre_original, (error) => {
-            if (error) {
-                console.error("Error al enviar el archivo:", error);
+        res.setHeader("Content-Type", archivo.mimetype);
+        res.setHeader("Content-Length", contenido.length);
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="${encodeURIComponent(archivo.nombre_original)}"`
+        );
 
-                if (!res.headersSent) {
-                    res.status(500).json({
-                        mensaje: "Error al descargar el archivo"
-                    });
-                }
-            }
-        });
+        res.send(contenido);
 
     } catch (error) {
         console.error("Error al descargar el archivo:", error);
@@ -269,8 +285,25 @@ export const eliminarArchivo = async (
             return;
         }
 
-        // borrar primero el archivo físico y luego su registro
-        await borrarDelDisco(rutaArchivo(archivo.tipo, archivo.nombre));
+        // Verificar si la imagen está asociada a un proyecto
+        if (archivo.tipo === "imagen") {
+            const proyectoAsociado = await Proyecto.findOne({
+                where: {
+                    imagen_id: archivo.id
+                }
+            });
+
+            if (proyectoAsociado) {
+                res.status(409).json({
+                    mensaje: "No puedes eliminar esta imagen porque está asociada a un proyecto"
+                });
+                return;
+            }
+        }
+
+        // Eliminar el archivo de su almacenamiento y de MySQL
+        await borrarArchivo(archivo.tipo, archivo.nombre);
+
         await archivo.destroy();
 
         res.status(200).json({

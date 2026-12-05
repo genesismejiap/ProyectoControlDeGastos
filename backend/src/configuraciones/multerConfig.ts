@@ -1,66 +1,25 @@
 
 /**
- * configuración de multer para recibir, validar y guardar archivos.
+ * configuración de multer para recibir y validar archivos.
  *
- * - imágenes (jpg, jpeg, png, máx. 5 mb) en `uploads/imagenes`.
- * - documentos (pdf, word, excel, máx. 10 mb) en `uploads/documentos`.
+ * - imágenes (jpg, jpeg, png, máx. 5 mb).
+ * - documentos (pdf, word, excel, máx. 10 mb).
  *
- * la carpeta `uploads` no se publica como estática: los archivos solo se
- * entregan por la api, verificando que pertenezcan al usuario que los pide.
+ * los archivos se reciben EN MEMORIA y después los guarda
+ * `configuraciones/almacenamiento.ts`, que decide entre Vercel Blob y el
+ * disco local. Antes multer escribía directo en `uploads/`, pero en Vercel el
+ * sistema de archivos es de solo lectura y eso rompía toda subida.
+ *
+ * las validaciones de tipo mime, extensión y tamaño no cambiaron.
  */
 
 import multer, { FileFilterCallback } from "multer";
 import path from "path";
-import fs from "fs";
 import { Request, Response, NextFunction, RequestHandler } from "express";
-import { fileURLToPath } from "url";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-/** tipos de archivo que maneja la api */
-export type TipoArchivo = "imagen" | "documento";
-
-// carpeta raíz donde se guardan los archivos subidos
-export const carpetaUploads = path.join(__dirname, "../../uploads");
-
-// subcarpeta de cada tipo de archivo
-const carpetas: Record<TipoArchivo, string> = {
-    imagen: path.join(carpetaUploads, "imagenes"),
-    documento: path.join(carpetaUploads, "documentos")
-};
-
-// crear las carpetas automáticamente si no existen
-for (const carpeta of Object.values(carpetas)) {
-    if (!fs.existsSync(carpeta)) {
-        fs.mkdirSync(carpeta, { recursive: true });
-    }
-}
-
-/**
- * devuelve la ruta física de un archivo guardado.
- *
- * @param tipo - tipo del archivo (imagen o documento)
- * @param nombre - nombre con el que multer guardó el archivo
- */
-export const rutaArchivo = (tipo: TipoArchivo, nombre: string): string =>
-    path.join(carpetas[tipo], path.basename(nombre));
-
-/**
- * crea el almacenamiento en disco para un tipo de archivo.
- * cada archivo se guarda con un nombre único para evitar sobrescribir otros.
- */
-const crearStorage = (tipo: TipoArchivo) =>
-    multer.diskStorage({
-        destination: (req: Request, file: Express.Multer.File, cb) => {
-            cb(null, carpetas[tipo]);
-        },
-        filename: (req: Request, file: Express.Multer.File, cb) => {
-            const extension = path.extname(file.originalname).toLowerCase();
-            const nombreUnico = `${Date.now()}-${Math.round(Math.random() * 1e9)}${extension}`;
-            cb(null, nombreUnico);
-        }
-    });
+// se re-exportan para no romper los módulos que ya los importaban de acá
+export type { TipoArchivo } from "./almacenamiento.js";
+export { rutaArchivo, carpetaUploads } from "./almacenamiento.js";
 
 /**
  * crea un filtro que solo acepta los tipos mime y extensiones indicados.
@@ -92,7 +51,7 @@ const crearFiltro = (
 
 // instancia de multer para imágenes jpg, jpeg y png (límite de 5 mb)
 export const uploadImagen = multer({
-    storage: crearStorage("imagen"),
+    storage: multer.memoryStorage(),
     fileFilter: crearFiltro(
         ["image/jpeg", "image/jpg", "image/png"],
         [".jpg", ".jpeg", ".png"],
@@ -105,7 +64,7 @@ export const uploadImagen = multer({
 
 // instancia de multer para documentos pdf, word y excel (límite de 10 mb)
 export const uploadDocumento = multer({
-    storage: crearStorage("documento"),
+    storage: multer.memoryStorage(),
     fileFilter: crearFiltro(
         [
             "application/pdf",
