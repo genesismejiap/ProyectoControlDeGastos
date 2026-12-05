@@ -16,8 +16,7 @@ import jwt from "jsonwebtoken";
 
 import { db } from "../configuraciones/db.js";
 import { transporter } from "../configuraciones/correoConfig.js";
-import { rutaArchivo } from "../configuraciones/multerConfig.js";
-import { borrarDelDisco } from "./archivoControlador.js";
+import { borrarArchivo } from "../configuraciones/almacenamiento.js";
 import { UsuarioToken } from "../seguridad/verificarToken.js";
 
 /**
@@ -83,9 +82,11 @@ export const registrarUsuario = async (
             rol: hayUsuarios ? "usuario" : "administrador"
         });
 
-        // Enviar correo de bienvenida al usuario recién registrado
-        // No interrumpe el registro si falla el envío
-        transporter.sendMail({
+        // Enviar correo de bienvenida al usuario recién registrado.
+        // Se espera el envío a propósito: en Vercel la función se congela en
+        // cuanto responde, así que un envío lanzado en segundo plano nunca
+        // llegaba a completarse. Si falla, el registro igual se confirma.
+        await transporter.sendMail({
             from: process.env.EMAIL_USER,
             to: nuevoUsuario.get("correo") as string,
             subject: "Bienvenido - Control de Gastos",
@@ -470,13 +471,13 @@ export const eliminarUsuario = async (
             await usuario.destroy({ transaction: transaccion });
         });
 
-        // limpiar el disco ya con la base de datos confirmada
+        // limpiar los archivos guardados ya con la base de datos confirmada
         await Promise.all(
             archivos.map((archivo) =>
-                borrarDelDisco(rutaArchivo(archivo.tipo, archivo.nombre))
+                borrarArchivo(archivo.tipo, archivo.nombre)
                     .catch((error: unknown) => {
                         console.error(
-                            `No se pudo borrar del disco ${archivo.nombre}:`,
+                            `No se pudo borrar el archivo ${archivo.nombre}:`,
                             error
                         );
                     })

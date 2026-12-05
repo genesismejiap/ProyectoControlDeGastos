@@ -4,8 +4,7 @@ import { validationResult } from "express-validator";
 import { Proyecto } from "../modelos/proyectoModelo.js";
 import { Archivo } from "../modelos/archivoModelo.js";
 import { UsuarioToken } from "../seguridad/verificarToken.js";
-import fs from "fs";
-import { rutaArchivo } from "../configuraciones/multerConfig.js";
+import { leerArchivo } from "../configuraciones/almacenamiento.js";
 
 /**
  * Verifica que la imagen exista y pertenezca
@@ -99,9 +98,10 @@ export const consultarImagenProyectoPublico = async (
             });
         }
 
-        const ruta = rutaArchivo("imagen", imagen.nombre);
+        // los bytes se reenvían desde la API para no exponer la ubicación real
+        const contenido = await leerArchivo("imagen", imagen.nombre);
 
-        if (!fs.existsSync(ruta)) {
+        if (!contenido) {
             return res.status(404).json({
                 mensaje: "La imagen no se encuentra en el servidor"
             });
@@ -109,6 +109,7 @@ export const consultarImagenProyectoPublico = async (
 
         res.setHeader("X-Content-Type-Options", "nosniff");
         res.setHeader("Cache-Control", "no-store");
+        res.setHeader("Content-Length", contenido.length);
 
         res.type(
             imagen.mimetype === "image/png"
@@ -116,13 +117,7 @@ export const consultarImagenProyectoPublico = async (
                 : "image/jpeg"
         );
 
-        res.sendFile(ruta, (error) => {
-            if (error && !res.headersSent) {
-                res.status(404).json({
-                    mensaje: "No se pudo mostrar la imagen"
-                });
-            }
-        });
+        res.send(contenido);
 
     } catch (error) {
         console.error("Error al consultar imagen del proyecto:", error);

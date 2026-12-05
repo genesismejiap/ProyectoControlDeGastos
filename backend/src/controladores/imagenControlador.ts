@@ -4,10 +4,12 @@
  */
 
 import { Request, Response } from "express";
-import fs from "fs";
 
 import { Archivo } from "../modelos/archivoModelo.js";
-import { rutaArchivo } from "../configuraciones/multerConfig.js";
+import {
+    guardarArchivo,
+    borrarArchivo
+} from "../configuraciones/almacenamiento.js";
 import { UsuarioToken } from "../seguridad/verificarToken.js";
 import {
     formatearArchivo,
@@ -124,15 +126,13 @@ export const reemplazarImagen = async (
         const usuario = res.locals.usuario as UsuarioToken;
         const imagen = await Archivo.findByPk(id);
 
+        // ya no hay que borrar nada si se rechaza: multer dejó la imagen en
+        // memoria y todavía no se guardó en ningún lado
         if (
             !imagen ||
             imagen.tipo !== "imagen" ||
             imagen.usuario_id !== usuario.id
         ) {
-            if (fs.existsSync(req.file.path)) {
-                fs.unlinkSync(req.file.path);
-            }
-
             res.status(404).json({
                 mensaje: "Imagen no encontrada"
             });
@@ -146,33 +146,35 @@ const proyectoAsociado = await Proyecto.findOne({
 });
 
 if (proyectoAsociado) {
-    if (fs.existsSync(req.file.path)) {
-        fs.unlinkSync(req.file.path);
-    }
-
     res.status(409).json({
         mensaje: "La imagen está asociada a un proyecto. Debes desvincularla antes de reemplazarla."
     });
 
     return;
 }
-        const rutaImagenAnterior = rutaArchivo("imagen", imagen.nombre);
+        const claveAnterior = imagen.nombre;
 
-        imagen.nombre = req.file.filename;
-        imagen.nombre_original = req.file.originalname;
-        imagen.mimetype = req.file.mimetype;
-        imagen.tamano_bytes = req.file.size;
+        // recién acá se guarda la imagen nueva, ya pasadas las validaciones
+        const claveNueva = await guardarArchivo("imagen", req.file);
 
-        await imagen.save();
+        try {
+            imagen.nombre = claveNueva;
+            imagen.nombre_original = req.file.originalname;
+            imagen.mimetype = req.file.mimetype;
+            imagen.tamano_bytes = req.file.size;
 
-        // después de actualizar MySQL, borrar la imagen anterior del disco
-        if (fs.existsSync(rutaImagenAnterior)) {
-            try {
-                fs.unlinkSync(rutaImagenAnterior);
-            } catch (error) {
-                console.warn("No se pudo borrar la imagen anterior:", error);
-            }
+            await imagen.save();
+
+        } catch (error) {
+            // si MySQL falla, borrar la imagen nueva que ya se había guardado
+            await borrarArchivo("imagen", claveNueva).catch(() => undefined);
+            throw error;
         }
+
+        // después de actualizar MySQL, borrar la imagen anterior
+        await borrarArchivo("imagen", claveAnterior).catch((error) => {
+            console.warn("No se pudo borrar la imagen anterior:", error);
+        });
 
         res.status(200).json({
             mensaje: "Imagen reemplazada correctamente",
@@ -181,11 +183,6 @@ if (proyectoAsociado) {
 
     } catch (error) {
         console.error("Error al reemplazar la imagen:", error);
-
-        // si MySQL falla, borrar la imagen nueva que Multer guardó
-        if (fs.existsSync(req.file.path)) {
-            fs.unlinkSync(req.file.path);
-        }
 
         res.status(500).json({
             mensaje: "Error al reemplazar la imagen"
@@ -229,11 +226,7 @@ if (proyectoAsociado) {
 
     return;
 }
-        const rutaImagen = rutaArchivo("imagen", imagen.nombre);
-
-        if (fs.existsSync(rutaImagen)) {
-            fs.unlinkSync(rutaImagen);
-        }
+        await borrarArchivo("imagen", imagen.nombre);
 
         await imagen.destroy();
 
