@@ -13,7 +13,6 @@ import fs from "fs";
 import { Archivo } from "../modelos/archivoModelo.js";
 import { rutaArchivo, TipoArchivo } from "../configuraciones/multerConfig.js";
 import { UsuarioToken } from "../seguridad/verificarToken.js";
-import { Proyecto } from "../modelos/proyectoModelo.js";
 
 /**
  * convierte un registro de la tabla `archivos` en la respuesta pública de la api.
@@ -22,6 +21,7 @@ import { Proyecto } from "../modelos/proyectoModelo.js";
 export const formatearArchivo = (archivo: Archivo) => ({
     id: archivo.id,
     tipo: archivo.tipo,
+    proyecto_id: archivo.proyecto_id,
     nombre: archivo.nombre,
     nombre_original: archivo.nombre_original,
     mimetype: archivo.mimetype,
@@ -59,7 +59,8 @@ export const registrarArchivoSubido = async (
     res: Response,
     tipo: TipoArchivo,
     campo: string,
-    mensajeExito: string
+    mensajeExito: string,
+    proyectoId: number | null = null
 ): Promise<void> => {
     if (!req.file) {
         res.status(400).json({
@@ -74,6 +75,7 @@ export const registrarArchivoSubido = async (
         // guardar el registro con el dueño del archivo
         const archivo = await Archivo.create({
             usuario_id: usuario.id,
+            proyecto_id: proyectoId,
             tipo,
             nombre: req.file.filename,
             nombre_original: req.file.originalname,
@@ -134,7 +136,7 @@ const buscarArchivoPropio = async (
 /**
  * consulta los archivos del usuario del token, del más reciente al más antiguo.
  *
- * query: tipo (opcional) = "imagen" | "documento"
+ * query: tipo (opcional) = "imagen" | "documento", proyecto_id (opcional)
  * respuestas: 200 { archivos } · 400 tipo inválido · 401 sin token · 500 error
  */
 export const consultarArchivos = async (
@@ -144,12 +146,16 @@ export const consultarArchivos = async (
     try {
         const usuario = res.locals.usuario as UsuarioToken;
         const tipo = req.query.tipo as TipoArchivo | undefined;
+        const proyectoId = req.query.proyecto_id
+            ? Number(req.query.proyecto_id)
+            : undefined;
 
         // solo los archivos del usuario y, si se indica, del tipo pedido
         const archivos = await Archivo.findAll({
             where: {
                 usuario_id: usuario.id,
-                ...(tipo ? { tipo } : {})
+                ...(tipo ? { tipo } : {}),
+                ...(proyectoId ? { proyecto_id: proyectoId } : {})
             },
             order: [["createdAt", "DESC"]]
         });
@@ -263,27 +269,8 @@ export const eliminarArchivo = async (
             return;
         }
 
-        // Verificar si la imagen está asociada a un proyecto
-        if (archivo.tipo === "imagen") {
-            const proyectoAsociado = await Proyecto.findOne({
-                where: {
-                    imagen_id: archivo.id
-                }
-            });
-
-            if (proyectoAsociado) {
-                res.status(409).json({
-                    mensaje: "No puedes eliminar esta imagen porque está asociada a un proyecto"
-                });
-                return;
-            }
-        }
-
-        // Eliminar el archivo del disco y de MySQL
-        await borrarDelDisco(
-            rutaArchivo(archivo.tipo, archivo.nombre)
-        );
-
+        // borrar primero el archivo físico y luego su registro
+        await borrarDelDisco(rutaArchivo(archivo.tipo, archivo.nombre));
         await archivo.destroy();
 
         res.status(200).json({

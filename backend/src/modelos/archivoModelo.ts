@@ -13,10 +13,11 @@ import type { TipoArchivo } from "../configuraciones/multerConfig.js";
 /**
  * modelo de la tabla `archivos`.
  * registra cada imagen o documento subido y el usuario dueño del archivo,
- * para que solo él pueda consultarlo, descargarlo o eliminarlo.
+ * además del proyecto al que pertenece cuando se especifica.
  *
  * - id: clave primaria autoincremental
  * - usuario_id: fk a `usuarios.id` (dueño del archivo)
+ * - proyecto_id: fk opcional a `proyectos.id`
  * - tipo: "imagen" o "documento"
  * - nombre: nombre único con el que se guardó en `uploads` (máx. 255 caracteres)
  * - nombre_original: nombre del archivo en el equipo del usuario (máx. 255 caracteres)
@@ -31,6 +32,7 @@ export class Archivo extends Model<
 > {
     declare id: CreationOptional<number>;
     declare usuario_id: number;
+    declare proyecto_id: number | null;
     declare tipo: TipoArchivo;
     declare nombre: string;
     declare nombre_original: string;
@@ -55,6 +57,17 @@ Archivo.init(
                 model: "usuarios",
                 key: "id"
             }
+        },
+
+        proyecto_id: {
+            type: DataTypes.INTEGER,
+            allowNull: true,
+            references: {
+                model: "proyectos",
+                key: "id"
+            },
+            onUpdate: "CASCADE",
+            onDelete: "SET NULL"
         },
 
         tipo: {

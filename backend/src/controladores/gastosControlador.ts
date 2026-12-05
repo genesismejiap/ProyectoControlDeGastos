@@ -5,10 +5,34 @@
 
 import { Request, Response } from "express";
 import { validationResult } from "express-validator";
+import { Op } from "sequelize";
 
 import { Gasto } from "../modelos/gastoModelo.js";
 import { Proyecto } from "../modelos/proyectoModelo.js";
 import { Categoria } from "../modelos/categoriaModelo.js";
+
+const buscarCategoria = async (categoriaId?: unknown, categoriaNombre?: unknown) => {
+    if (categoriaId !== undefined && categoriaId !== null && categoriaId !== "") {
+        return Categoria.findByPk(Number(categoriaId));
+    }
+
+    if (typeof categoriaNombre === "string" && categoriaNombre.trim()) {
+        return Categoria.findOne({
+            where: { nombre: categoriaNombre.trim() }
+        });
+    }
+
+    return null;
+};
+
+const atributosGasto = [
+    "id",
+    "proyecto_id",
+    "categoria_id",
+    "descripcion",
+    "monto",
+    "fecha"
+];
 
 /**
  * Registra un gasto de un proyecto.
@@ -35,6 +59,7 @@ export const crearGasto = async (
         const {
             proyecto_id,
             categoria,
+            categoria_id,
             descripcion,
             monto,
             fecha
@@ -49,12 +74,8 @@ export const crearGasto = async (
             });
         }
 
-        // Buscar la categoría por su nombre
-        const categoriaEncontrada = await Categoria.findOne({
-            where: {
-                nombre: categoria
-            }
-        });
+        // Permitir seleccionar la categoría por ID o mantener compatibilidad por nombre
+        const categoriaEncontrada = await buscarCategoria(categoria_id, categoria);
 
         if (!categoriaEncontrada) {
             return res.status(404).json({
@@ -95,8 +116,54 @@ export const consultarGastos = async (
     res: Response
 ) => {
     try {
-        // Consultar todos los gastos en MySQL
-        const gastos = await Gasto.findAll();
+        const where: Record<string, unknown> = {};
+        const proyectoId = Number(req.query.proyecto_id);
+        const categoriaId = Number(req.query.categoria_id);
+        const busqueda = typeof req.query.busqueda === "string"
+            ? req.query.busqueda.trim()
+            : "";
+        const fechaDesde = typeof req.query.fecha_desde === "string"
+            ? req.query.fecha_desde
+            : "";
+        const fechaHasta = typeof req.query.fecha_hasta === "string"
+            ? req.query.fecha_hasta
+            : "";
+
+        if (Number.isInteger(proyectoId) && proyectoId > 0) {
+            where.proyecto_id = proyectoId;
+        }
+
+        if (Number.isInteger(categoriaId) && categoriaId > 0) {
+            where.categoria_id = categoriaId;
+        }
+
+        if (fechaDesde && fechaHasta) {
+            where.fecha = { [Op.between]: [fechaDesde, fechaHasta] };
+        } else if (fechaDesde) {
+            where.fecha = { [Op.gte]: fechaDesde };
+        } else if (fechaHasta) {
+            where.fecha = { [Op.lte]: fechaHasta };
+        }
+
+        if (busqueda) {
+            where.descripcion = { [Op.like]: `%${busqueda}%` };
+        }
+
+        const gastos = await Gasto.findAll({
+            where,
+            attributes: atributosGasto,
+            include: [
+                {
+                    model: Proyecto,
+                    attributes: ["id", "nombre"]
+                },
+                {
+                    model: Categoria,
+                    attributes: ["id", "nombre"]
+                }
+            ],
+            order: [["fecha", "DESC"], ["id", "DESC"]]
+        });
 
         return res.status(200).json({
             gastos
@@ -144,6 +211,7 @@ export const actualizarGasto = async (
         const {
             proyecto_id,
             categoria,
+            categoria_id,
             descripcion,
             monto,
             fecha
@@ -167,12 +235,8 @@ export const actualizarGasto = async (
             });
         }
 
-        // Buscar la categoría por su nombre
-        const categoriaEncontrada = await Categoria.findOne({
-            where: {
-                nombre: categoria
-            }
-        });
+        // Permitir seleccionar la categoría por ID o mantener compatibilidad por nombre
+        const categoriaEncontrada = await buscarCategoria(categoria_id, categoria);
 
         if (!categoriaEncontrada) {
             return res.status(404).json({
@@ -256,5 +320,3 @@ export const eliminarGasto = async (
         });
     }
 };
-
-

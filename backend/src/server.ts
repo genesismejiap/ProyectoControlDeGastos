@@ -8,8 +8,10 @@
  */
 
 import express from "express";
+import type { ErrorRequestHandler } from "express";
 import cors from "cors";
 import swaggerUi from "swagger-ui-express";
+import { DataTypes } from "sequelize";
 import { db } from "./configuraciones/db.js";
 import { especificacionSwagger } from "./configuraciones/swagger.js";
 import proyectoRutas from "./rutas/proyectoRutas.js";
@@ -25,8 +27,11 @@ import presupuestoRutas from "./rutas/presupuestoRutas.js";
 import detallePresupuestoRutas from "./rutas/detallePresupuestoRutas.js";
 
 import gastosRutas from "./rutas/gastosRutas.js";
-import { Usuario, ROLES } from "./modelos/usuarioModelo.js";
-import { DataTypes } from "sequelize";
+import { Usuario } from "./modelos/usuarioModelo.js";
+import { ROLES } from "./modelos/usuarioModelo.js";
+import { Proyecto } from "./modelos/proyectoModelo.js";
+import { Categoria } from "./modelos/categoriaModelo.js";
+import { Gasto } from "./modelos/gastoModelo.js";
 import { RecuperacionContrasena } from "./modelos/recuperacionModelo.js";
 
 import path from "path";
@@ -39,9 +44,6 @@ import imagenRutas from "./rutas/imagenRutas.js";
 import documentoRutas from "./rutas/documentoRutas.js";
 import archivoRutas from "./rutas/archivoRutas.js";
 import { Archivo } from "./modelos/archivoModelo.js";
-import { Proyecto } from "./modelos/proyectoModelo.js";
-import Categoria from "./modelos/categoriaModelo.js";
-import Gasto from "./modelos/gastoModelo.js"; 
 
 import reportesRutas from "./rutas/reportesRutas.js";
 
@@ -121,15 +123,32 @@ app.use("/api/archivos", archivoRutas);
 // rutas de reportes y estadísticas (totales de gastos, presupuestos y saldos)
 app.use("/api/reportes", reportesRutas);
 
-// Permitir navegación interna de React Router al recargar rutas del frontend
-app.use((req, res, next) => {
-    if (req.method === "GET" && !req.path.startsWith("/api")) {
-        res.sendFile(path.join(__dirname, "../../frontend/dist/index.html"));
+app.use((req, res) => {
+    res.status(404).json({
+        mensaje: "La ruta solicitada no existe"
+    });
+});
+
+const manejarErrores: ErrorRequestHandler = (error, req, res, next) => {
+    if (res.headersSent) {
+        next(error);
         return;
     }
 
-    next();
-});
+    if (error instanceof SyntaxError && "body" in error) {
+        res.status(400).json({
+            mensaje: "El cuerpo de la solicitud contiene JSON inválido"
+        });
+        return;
+    }
+
+    console.error(`Error inesperado en ${req.method} ${req.originalUrl}:`, error);
+    res.status(500).json({
+        mensaje: "Error interno del servidor"
+    });
+};
+
+app.use(manejarErrores);
 
 /**
  * Conecta con la base de datos, sincroniza las tablas necesarias
@@ -166,6 +185,28 @@ async function iniciarServidor() {
         await DetallePresupuesto.sync();
         await Gasto.sync();
         await RecuperacionContrasena.sync();
+
+        // Crear la tabla usuarios si no existe
+        await Usuario.sync();
+
+        // crear la tabla archivos si no existe (después de usuarios por la fk)
+        await Archivo.sync();
+
+        // agregar la relación con proyectos a instalaciones que ya tenían archivos
+        const columnasArchivo = await db.getQueryInterface().describeTable("archivos");
+
+        if (!("proyecto_id" in columnasArchivo)) {
+            await db.getQueryInterface().addColumn("archivos", "proyecto_id", {
+                type: DataTypes.INTEGER,
+                allowNull: true,
+                references: {
+                    model: "proyectos",
+                    key: "id"
+                },
+                onUpdate: "CASCADE",
+                onDelete: "SET NULL"
+            });
+        }
 
         console.log("Tablas de presupuestos sincronizadas correctamente");
 

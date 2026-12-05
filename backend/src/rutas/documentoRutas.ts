@@ -6,12 +6,36 @@
  * la consulta, descarga y eliminación se hacen en /api/archivos.
  */
 
-import { Router } from "express";
+import { NextFunction, Request, Response, Router } from "express";
+import { body } from "express-validator";
 import { uploadDocumento, manejarSubida } from "../configuraciones/multerConfig.js";
 import { subirDocumento } from "../controladores/documentoControlador.js";
+import { Proyecto } from "../modelos/proyectoModelo.js";
 import { verificarToken } from "../seguridad/verificarToken.js";
+import { validarCampos } from "../middlewares/validarCampos.js";
 
 const router = Router();
+
+const validarProyecto = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        const proyecto = await Proyecto.findByPk(req.body.proyecto_id);
+
+        if (!proyecto) {
+            res.status(404).json({
+                mensaje: "El proyecto no existe"
+            });
+            return;
+        }
+
+        next();
+    } catch (error) {
+        next(error);
+    }
+};
 
 /**
  * @swagger
@@ -19,9 +43,9 @@ const router = Router();
  *   post:
  *     summary: Subir un documento
  *     description: >
- *       Recibe un documento PDF, DOC, DOCX, XLS o XLSX de máximo 10 MB y lo guarda
- *       a nombre del usuario del token. Solo ese usuario podrá consultarlo,
- *       descargarlo o eliminarlo.
+ *       Recibe un documento PDF, DOC, DOCX, XLS o XLSX de máximo 10 MB,
+ *       asociado a un proyecto existente y al usuario del token. Solo ese usuario
+ *       podrá consultarlo, descargarlo o eliminarlo.
  *     tags: [Documentos]
  *     security:
  *       - bearerAuth: []
@@ -31,8 +55,12 @@ const router = Router();
  *         multipart/form-data:
  *           schema:
  *             type: object
- *             required: [documento]
+ *             required: [documento, proyecto_id]
  *             properties:
+ *               proyecto_id:
+ *                 type: integer
+ *                 description: ID del proyecto al que pertenece el documento
+ *                 example: 1
  *               documento:
  *                 type: string
  *                 format: binary
@@ -45,7 +73,7 @@ const router = Router();
  *             schema:
  *               $ref: '#/components/schemas/ArchivoSubido'
  *       400:
- *         description: No se envió el documento, el formato no es válido o supera 10 MB
+ *         description: Proyecto inválido, documento ausente, formato no válido o tamaño superior a 10 MB
  *         content:
  *           application/json:
  *             schema:
@@ -54,12 +82,24 @@ const router = Router();
  *               mensaje: Solo se permiten documentos en formato PDF, DOC, DOCX, XLS o XLSX
  *       401:
  *         $ref: '#/components/responses/NoAutenticado'
+ *       404:
+ *         description: El proyecto no existe
  *       500:
  *         $ref: '#/components/responses/ErrorServidor'
  */
 router.post(
     "/subir",
     verificarToken,
+    body("proyecto_id")
+        .notEmpty()
+        .withMessage("El ID del proyecto es obligatorio")
+        .bail()
+        .isInt({ min: 1 })
+        .withMessage("El ID del proyecto debe ser un número entero positivo")
+        .bail()
+        .toInt(),
+    validarCampos,
+    validarProyecto,
     manejarSubida(
         uploadDocumento.single("documento"),
         "El documento supera el tamaño máximo permitido de 10 MB"

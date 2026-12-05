@@ -6,6 +6,7 @@
 
 import { Router } from "express";
 import { body, param } from "express-validator";
+import { validarCampos } from "../middlewares/validarCampos.js";
 
 
 import {
@@ -87,11 +88,15 @@ router.post(
             .notEmpty()
             .withMessage("El presupuesto es obligatorio")
             .isInt({ min: 1 })
-            .withMessage("El ID del presupuesto debe ser válido"),
+            .withMessage("El ID del presupuesto debe ser válido")
+            .toInt(),
 
 
         body("categoria")
-             .trim()
+            .isString()
+            .withMessage("El nombre de la categoría debe ser un texto")
+            .bail()
+            .trim()
              .notEmpty()
             .withMessage("El nombre de la categoría es obligatorio")
             .isLength({ max: 100 })
@@ -99,6 +104,9 @@ router.post(
 
 
         body("entregable")
+            .isString()
+            .withMessage("El entregable debe ser un texto")
+            .bail()
             .trim()
             .notEmpty()
             .withMessage("El entregable es obligatorio")
@@ -106,13 +114,16 @@ router.post(
             .withMessage("El entregable no debe superar los 150 caracteres"),
 
         body("cantidad")
-            .isInt({ min: 1 })
-            .withMessage("La cantidad debe ser un número entero mayor que cero"),
+            .isInt({ min: 1, max: 2147483647 })
+            .withMessage("La cantidad debe ser un entero entre 1 y 2147483647")
+            .toInt(),
 
         body("precio_unitario")
-            .isFloat({ min: 0 })
-            .withMessage("El precio unitario debe ser un número mayor o igual a cero")
+            .isFloat({ min: 0, max: 9999999999.99 })
+            .withMessage("El precio unitario debe estar entre 0 y 9999999999.99")
+            .toFloat()
     ],
+    validarCampos,
     crearDetallePresupuesto
 );
 
@@ -162,15 +173,20 @@ router.put(
     [
         param("id")
             .isInt({ min: 1 })
-            .withMessage("El ID del detalle debe ser válido"),
+            .withMessage("El ID del detalle debe ser válido")
+            .toInt(),
 
         body("presupuesto_id")
             .notEmpty()
             .withMessage("El presupuesto es obligatorio")
             .isInt({ min: 1 })
-            .withMessage("El ID del presupuesto debe ser válido"),
+            .withMessage("El ID del presupuesto debe ser válido")
+            .toInt(),
 
         body("categoria")
+            .isString()
+            .withMessage("El nombre de la categoría debe ser un texto")
+            .bail()
             .trim()
             .notEmpty()
             .withMessage("La categoría es obligatoria")
@@ -178,6 +194,9 @@ router.put(
             .withMessage("El nombre de la categoría no debe superar los 100 caracteres"),
 
         body("entregable")
+            .isString()
+            .withMessage("El entregable debe ser un texto")
+            .bail()
             .trim()
             .notEmpty()
             .withMessage("El entregable es obligatorio")
@@ -185,13 +204,16 @@ router.put(
             .withMessage("El entregable no debe superar los 150 caracteres"),
 
         body("cantidad")
-            .isInt({ min: 1 })
-            .withMessage("La cantidad debe ser mayor que cero"),
+            .isInt({ min: 1, max: 2147483647 })
+            .withMessage("La cantidad debe ser un entero entre 1 y 2147483647")
+            .toInt(),
 
         body("precio_unitario")
-           .isFloat({ min: 0 })
-            .withMessage("El precio unitario debe ser un número mayor o igual a cero")
+            .isFloat({ min: 0, max: 9999999999.99 })
+            .withMessage("El precio unitario debe estar entre 0 y 9999999999.99")
+            .toFloat()
     ],
+    validarCampos,
     actualizarDetallePresupuesto
 );
 
@@ -226,7 +248,9 @@ router.delete(
         param("id")
             .isInt({ min: 1 })
             .withMessage("El ID del detalle debe ser un número entero positivo")
+            .toInt()
     ],
+    validarCampos,
     eliminarDetallePresupuesto
 );
 

@@ -19,6 +19,7 @@ import { RestablecerContrasena } from '../paginas/autenticacion/ReestablecerCont
 import AdministrarUsuarios from '../paginas/usuarios/AdministrarUsuarios';
 import AdministrarProyectos from '../paginas/proyectos/AdministrarProyectos';
 import AdministrarCategorias from '../paginas/categorias/AdministrarCategorias';
+import AdministrarGastos from '../paginas/gastos/AdministrarGastos';
 import Inicio from '../paginas/publicas/Inicio';
 import Nosotros from '../paginas/publicas/Nosotros';
 import Contacto from '../paginas/publicas/Contacto';
@@ -62,11 +63,7 @@ const AppRoutes: React.FC = () => {
 
             <Route path="categorias" element={<AdministrarCategorias />} />
 
-            <Route path="gastos" element={
-              <h2 className="text-3xl font-bold">
-                Gestión de gastos
-              </h2>
-            } />
+            <Route path="gastos" element={<AdministrarGastos />} />
 
             <Route path="reportes" element={
               <h2 className="text-3xl font-bold">

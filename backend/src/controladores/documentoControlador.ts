@@ -22,6 +22,7 @@ export const subirDocumento = async (
         res,
         "documento",
         "documento",
-        "Documento recibido, validado y guardado correctamente"
+        "Documento recibido, validado y guardado correctamente",
+        Number(req.body.proyecto_id)
     );
 };

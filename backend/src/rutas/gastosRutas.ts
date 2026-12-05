@@ -8,6 +8,7 @@ import { Router } from "express";
 import { body, param } from "express-validator";
 
 import { crearGasto, consultarGastos, actualizarGasto, eliminarGasto } from "../controladores/gastosControlador.js";
+import { validarCampos } from "../middlewares/validarCampos.js";
 import { verificarToken } from "../seguridad/verificarToken.js";
 
 const router = Router();
@@ -81,16 +82,35 @@ router.post(
             .notEmpty()
             .withMessage("El proyecto es obligatorio")
             .isInt({ min: 1 })
-            .withMessage("El ID del proyecto debe ser válido"),
+            .withMessage("El ID del proyecto debe ser válido")
+            .toInt(),
+
+        body("categoria_id")
+            .optional({ nullable: true })
+            .isInt({ min: 1 })
+            .withMessage("El ID de la categoría debe ser válido")
+            .toInt(),
 
         body("categoria")
+            .optional({ checkFalsy: true })
+            .isString()
+            .withMessage("El nombre de la categoría debe ser un texto")
+            .bail()
             .trim()
-            .notEmpty()
-            .withMessage("El nombre de la categoría es obligatorio")
             .isLength({ max: 100 })
             .withMessage("El nombre de la categoría no debe superar los 100 caracteres"),
 
+        body().custom((valor) => {
+            if (!valor.categoria_id && !valor.categoria) {
+                throw new Error("La categoría es obligatoria");
+            }
+            return true;
+        }),
+
         body("descripcion")
+            .isString()
+            .withMessage("La descripción del gasto debe ser un texto")
+            .bail()
             .trim()
             .notEmpty()
             .withMessage("La descripción del gasto es obligatoria")
@@ -98,15 +118,20 @@ router.post(
             .withMessage("La descripción no debe superar los 255 caracteres"),
 
         body("monto")
-            .isFloat({ min: 0 })
-            .withMessage("El monto debe ser un número mayor o igual a cero"),
+            .isFloat({ min: 0, max: 9999999999.99 })
+            .withMessage("El monto debe estar entre 0 y 9999999999.99")
+            .toFloat(),
 
         body("fecha")
             .notEmpty()
             .withMessage("La fecha es obligatoria")
+            .matches(/^\d{4}-\d{2}-\d{2}$/)
+            .withMessage("La fecha debe tener el formato AAAA-MM-DD")
+            .bail()
             .isISO8601({ strict: true })
             .withMessage("La fecha debe ser válida")
     ],
+    validarCampos,
     crearGasto
 );
 
@@ -156,22 +181,42 @@ router.put(
     [
         param("id")
             .isInt({ min: 1 })
-            .withMessage("El ID del gasto debe ser válido"),
+            .withMessage("El ID del gasto debe ser válido")
+            .toInt(),
 
         body("proyecto_id")
             .notEmpty()
             .withMessage("El proyecto es obligatorio")
             .isInt({ min: 1 })
-            .withMessage("El ID del proyecto debe ser válido"),
+            .withMessage("El ID del proyecto debe ser válido")
+            .toInt(),
+
+        body("categoria_id")
+            .optional({ nullable: true })
+            .isInt({ min: 1 })
+            .withMessage("El ID de la categoría debe ser válido")
+            .toInt(),
 
         body("categoria")
+            .optional({ checkFalsy: true })
+            .isString()
+            .withMessage("El nombre de la categoría debe ser un texto")
+            .bail()
             .trim()
-            .notEmpty()
-            .withMessage("La categoría es obligatoria")
             .isLength({ max: 100 })
             .withMessage("El nombre de la categoría no debe superar los 100 caracteres"),
 
+        body().custom((valor) => {
+            if (!valor.categoria_id && !valor.categoria) {
+                throw new Error("La categoría es obligatoria");
+            }
+            return true;
+        }),
+
         body("descripcion")
+            .isString()
+            .withMessage("La descripción del gasto debe ser un texto")
+            .bail()
             .trim()
             .notEmpty()
             .withMessage("La descripción es obligatoria")
@@ -179,15 +224,20 @@ router.put(
             .withMessage("La descripción no debe superar los 255 caracteres"),
 
         body("monto")
-            .isFloat({ min: 0 })
-            .withMessage("El monto debe ser un número mayor o igual a cero"),
+            .isFloat({ min: 0, max: 9999999999.99 })
+            .withMessage("El monto debe estar entre 0 y 9999999999.99")
+            .toFloat(),
 
         body("fecha")
             .notEmpty()
             .withMessage("La fecha es obligatoria")
+            .matches(/^\d{4}-\d{2}-\d{2}$/)
+            .withMessage("La fecha debe tener el formato AAAA-MM-DD")
+            .bail()
             .isISO8601({ strict: true })
             .withMessage("La fecha debe ser válida")
     ],
+    validarCampos,
     actualizarGasto
 );
 
@@ -222,7 +272,9 @@ router.delete(
         param("id")
             .isInt({ min: 1 })
             .withMessage("El ID del gasto debe ser un número entero positivo")
+            .toInt()
     ],
+    validarCampos,
     eliminarGasto
 );
 

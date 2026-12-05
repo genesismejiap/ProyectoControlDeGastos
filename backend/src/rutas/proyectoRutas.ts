@@ -15,6 +15,7 @@ import {
     actualizarProyecto,
     eliminarProyecto
 } from "../controladores/proyectosModelos.js";
+import { validarCampos } from "../middlewares/validarCampos.js";
 
 import { verificarToken } from "../seguridad/verificarToken.js";
 import { soloAdministrador } from "../seguridad/verificarRol.js";
@@ -89,6 +90,7 @@ const validacionesProyecto = [
     body("nombre")
         .isString()
         .withMessage("El nombre del proyecto debe ser un texto")
+        .bail()
         .trim()
         .notEmpty()
         .withMessage("El nombre del proyecto es obligatorio")
@@ -110,17 +112,23 @@ const validacionesProyecto = [
     body("presupuesto")
         .notEmpty()
         .withMessage("El presupuesto es obligatorio")
-        .isFloat({ min: 0 })
-        .withMessage("El presupuesto debe ser un número mayor o igual a cero")
+        .isFloat({ min: 0, max: 9999999999.99 })
+        .withMessage("El presupuesto debe estar entre 0 y 9999999999.99")
         .toFloat(),
 
     body("fecha_inicio")
         .optional({ nullable: true })
+        .matches(/^\d{4}-\d{2}-\d{2}$/)
+        .withMessage("La fecha de inicio debe tener el formato AAAA-MM-DD")
+        .bail()
         .isISO8601({ strict: true })
         .withMessage("La fecha de inicio debe ser válida"),
 
     body("fecha_fin")
         .optional({ nullable: true })
+        .matches(/^\d{4}-\d{2}-\d{2}$/)
+        .withMessage("La fecha de fin debe tener el formato AAAA-MM-DD")
+        .bail()
         .isISO8601({ strict: true })
         .withMessage("La fecha de fin debe ser válida")
         .custom((fechaFin, { req }) => {
@@ -196,48 +204,17 @@ router.get(
         query("nombre")
             .isString()
             .withMessage("El nombre del proyecto debe ser un texto")
+            .bail()
             .trim()
             .notEmpty()
             .withMessage("Debes ingresar el nombre del proyecto")
     ],
+    validarCampos,
     buscarProyecto
 );
 
 
-/**
- * @swagger
- * /api/proyectos:
- *   post:
- *     summary: Registrar un nuevo proyecto
- *     tags: [Proyectos]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/ProyectoEntrada'
- *     responses:
- *       201:
- *         description: Proyecto registrado correctamente
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 mensaje:
- *                   type: string
- *                   example: Proyecto registrado correctamente
- *                 id:
- *                   type: integer
- *                   example: 1
- *       400:
- *         $ref: '#/components/responses/ErrorValidacion'
- *       500:
- *         $ref: '#/components/responses/ErrorServidor'
- */
-router.post("/", validacionesProyecto, crearProyecto);
+router.post("/", validacionesProyecto, validarCampos, crearProyecto);
 
 
 /**
@@ -302,9 +279,11 @@ router.put(
     [
         param("id")
             .isInt({ min: 1 })
-            .withMessage("El ID del proyecto debe ser un número entero positivo"),
+            .withMessage("El ID del proyecto debe ser un número entero positivo")
+            .toInt(),
         ...validacionesProyecto
     ],
+    validarCampos,
     actualizarProyecto
 );
 
@@ -314,7 +293,9 @@ router.delete(
         param("id")
             .isInt({ min: 1 })
             .withMessage("El ID del proyecto debe ser un número entero positivo")
+            .toInt()
     ],
+    validarCampos,
     eliminarProyecto
 );
 

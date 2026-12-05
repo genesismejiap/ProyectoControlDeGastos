@@ -6,8 +6,8 @@
  * todas requieren token y solo permiten acceder a los archivos del propio usuario.
  */
 
-import { Router, Request, Response, NextFunction } from "express";
-import { param, query, validationResult } from "express-validator";
+import { Router } from "express";
+import { param, query } from "express-validator";
 
 import {
     consultarArchivos,
@@ -16,36 +16,16 @@ import {
     eliminarArchivo
 } from "../controladores/archivoControlador.js";
 import { verificarToken } from "../seguridad/verificarToken.js";
+import { validarCampos } from "../middlewares/validarCampos.js";
 
 const router = Router();
-
-/**
- * middleware que revisa el resultado de express-validator.
- * si hay errores responde 400 con la lista; si no, continúa al controlador.
- */
-const validarCampos = (
-    req: Request,
-    res: Response,
-    next: NextFunction
-): void => {
-    const errores = validationResult(req);
-
-    if (!errores.isEmpty()) {
-        res.status(400).json({
-            mensaje: "Datos inválidos",
-            errores: errores.array()
-        });
-        return;
-    }
-
-    next();
-};
 
 // validación del id que llega en la ruta
 const validarId = [
     param("id")
         .isInt({ min: 1 })
         .withMessage("El ID del archivo debe ser un número entero positivo")
+        .toInt()
 ];
 
 // todas las rutas de archivos exigen haber iniciado sesión
@@ -58,7 +38,7 @@ router.use(verificarToken);
  *     summary: Consultar mis archivos
  *     description: >
  *       Devuelve solo las imágenes y documentos del usuario del token,
- *       del más reciente al más antiguo.
+ *       del más reciente al más antiguo. Se puede filtrar por tipo y proyecto.
  *     tags: [Archivos]
  *     security:
  *       - bearerAuth: []
@@ -70,6 +50,13 @@ router.use(verificarToken);
  *         schema:
  *           type: string
  *           enum: [imagen, documento]
+ *       - name: proyecto_id
+ *         in: query
+ *         required: false
+ *         description: Limitar la consulta a los archivos de un proyecto
+ *         schema:
+ *           type: integer
+ *           minimum: 1
  *     responses:
  *       200:
  *         description: Lista de archivos del usuario
@@ -95,7 +82,12 @@ router.get(
         query("tipo")
             .optional()
             .isIn(["imagen", "documento"])
-            .withMessage("El tipo debe ser 'imagen' o 'documento'")
+            .withMessage("El tipo debe ser 'imagen' o 'documento'"),
+        query("proyecto_id")
+            .optional()
+            .isInt({ min: 1 })
+            .withMessage("El ID del proyecto debe ser un número entero positivo")
+            .toInt()
     ],
     validarCampos,
     consultarArchivos

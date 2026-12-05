@@ -1,6 +1,5 @@
 
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
 import { MapPin, Phone, Mail, Send } from "lucide-react";
 import { toast, ToastContainer } from "react-toastify";
 import api from "../../servicios/api";
