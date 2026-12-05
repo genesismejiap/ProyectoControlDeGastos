@@ -54,8 +54,8 @@ app.use(express.json());
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Servir los archivos de la carpeta frontend
-app.use(express.static(path.join(__dirname, "../../frontend")));
+// Servir la compilación de producción del frontend
+app.use(express.static(path.join(__dirname, "../../frontend/dist")));
 
 // la carpeta uploads no se publica como estática: los archivos se descargan
 // por /api/archivos, que verifica que pertenezcan al usuario del token
@@ -155,11 +155,31 @@ async function iniciarServidor() {
 
         console.log("Conexión con MySQL mediante Sequelize exitosa");
 
-        // Verificar o crear la tabla presupuestos
-        await Presupuesto.sync();
+        // Crear la tabla usuarios si no existe
+        await Usuario.sync();
 
-        // Crear la tabla detalle_presupuesto si no existe
+        // si la tabla usuarios ya existía de antes, agregarle la columna `rol`
+        // (sync() solo crea tablas nuevas, no modifica las existentes)
+        const columnasUsuarios = await db.getQueryInterface().describeTable("usuarios");
+
+        if (!columnasUsuarios.rol) {
+            await db.getQueryInterface().addColumn("usuarios", "rol", {
+                type: DataTypes.ENUM(...ROLES),
+                allowNull: false,
+                defaultValue: "usuario"
+            });
+
+            console.log("Columna 'rol' agregada a la tabla usuarios");
+        }
+
+        // crear la tabla archivos si no existe (después de usuarios por la fk)
+        await Archivo.sync();
+        await Proyecto.sync();
+        await Categoria.sync();
+        await Presupuesto.sync();
         await DetallePresupuesto.sync();
+        await Gasto.sync();
+        await RecuperacionContrasena.sync();
 
         // Crear la tabla usuarios si no existe
         await Usuario.sync();
