@@ -14,6 +14,7 @@ import DetallePresupuesto from "./detallePresupuestoModelo.js";
 import Categoria from "./categoriaModelo.js";
 import { Usuario } from "./usuarioModelo.js";
 import { Archivo } from "./archivoModelo.js";
+import { Gasto } from "./gastoModelo.js";
 
 // Relación entre proyectos y presupuestos
 Proyecto.hasMany(Presupuesto, {
@@ -60,4 +61,21 @@ Proyecto.hasMany(Archivo, {
 Archivo.belongsTo(Proyecto, {
     foreignKey: "proyecto_id",
     onDelete: "SET NULL"
+});
+
+// Relación entre proyectos, categorías y gastos
+Proyecto.hasMany(Gasto, {
+    foreignKey: "proyecto_id"
+});
+
+Gasto.belongsTo(Proyecto, {
+    foreignKey: "proyecto_id"
+});
+
+Categoria.hasMany(Gasto, {
+    foreignKey: "categoria_id"
+});
+
+Gasto.belongsTo(Categoria, {
+    foreignKey: "categoria_id"
 });

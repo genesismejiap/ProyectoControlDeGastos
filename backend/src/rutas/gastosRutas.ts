@@ -85,15 +85,27 @@ router.post(
             .withMessage("El ID del proyecto debe ser válido")
             .toInt(),
 
+        body("categoria_id")
+            .optional({ nullable: true })
+            .isInt({ min: 1 })
+            .withMessage("El ID de la categoría debe ser válido")
+            .toInt(),
+
         body("categoria")
+            .optional({ checkFalsy: true })
             .isString()
             .withMessage("El nombre de la categoría debe ser un texto")
             .bail()
             .trim()
-            .notEmpty()
-            .withMessage("El nombre de la categoría es obligatorio")
             .isLength({ max: 100 })
             .withMessage("El nombre de la categoría no debe superar los 100 caracteres"),
+
+        body().custom((valor) => {
+            if (!valor.categoria_id && !valor.categoria) {
+                throw new Error("La categoría es obligatoria");
+            }
+            return true;
+        }),
 
         body("descripcion")
             .isString()
@@ -179,15 +191,27 @@ router.put(
             .withMessage("El ID del proyecto debe ser válido")
             .toInt(),
 
+        body("categoria_id")
+            .optional({ nullable: true })
+            .isInt({ min: 1 })
+            .withMessage("El ID de la categoría debe ser válido")
+            .toInt(),
+
         body("categoria")
+            .optional({ checkFalsy: true })
             .isString()
             .withMessage("El nombre de la categoría debe ser un texto")
             .bail()
             .trim()
-            .notEmpty()
-            .withMessage("La categoría es obligatoria")
             .isLength({ max: 100 })
             .withMessage("El nombre de la categoría no debe superar los 100 caracteres"),
+
+        body().custom((valor) => {
+            if (!valor.categoria_id && !valor.categoria) {
+                throw new Error("La categoría es obligatoria");
+            }
+            return true;
+        }),
 
         body("descripcion")
             .isString()
