@@ -28,6 +28,11 @@ import detallePresupuestoRutas from "./rutas/detallePresupuestoRutas.js";
 
 import gastosRutas from "./rutas/gastosRutas.js";
 import { Usuario } from "./modelos/usuarioModelo.js";
+import { ROLES } from "./modelos/usuarioModelo.js";
+import { Proyecto } from "./modelos/proyectoModelo.js";
+import { Categoria } from "./modelos/categoriaModelo.js";
+import { Gasto } from "./modelos/gastoModelo.js";
+import { RecuperacionContrasena } from "./modelos/recuperacionModelo.js";
 
 import path from "path";
 import { fileURLToPath } from "url";

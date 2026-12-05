@@ -9,6 +9,7 @@ import { body, param } from "express-validator";
 
 import { crearGasto, consultarGastos, actualizarGasto, eliminarGasto } from "../controladores/gastosControlador.js";
 import { validarCampos } from "../middlewares/validarCampos.js";
+import { verificarToken } from "../seguridad/verificarToken.js";
 
 const router = Router();
 /**

@@ -474,7 +474,7 @@ export const eliminarUsuario = async (
         await Promise.all(
             archivos.map((archivo) =>
                 borrarDelDisco(rutaArchivo(archivo.tipo, archivo.nombre))
-                    .catch((error) => {
+                    .catch((error: unknown) => {
                         console.error(
                             `No se pudo borrar del disco ${archivo.nombre}:`,
                             error
